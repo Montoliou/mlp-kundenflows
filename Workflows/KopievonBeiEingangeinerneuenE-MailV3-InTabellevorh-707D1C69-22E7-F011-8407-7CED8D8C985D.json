@@ -1,0 +1,260 @@
+{
+  "properties": {
+    "connectionReferences": {
+      "shared_office365": {
+        "runtimeSource": "embedded",
+        "connection": {
+          "connectionReferenceLogicalName": "mlpkf_sharedoffice365_71cb6"
+        },
+        "api": {
+          "name": "shared_office365"
+        }
+      },
+      "shared_excelonlinebusiness": {
+        "runtimeSource": "embedded",
+        "connection": {
+          "connectionReferenceLogicalName": "mlpkf_sharedexcelonlinebusiness_1d4dd"
+        },
+        "api": {
+          "name": "shared_excelonlinebusiness"
+        }
+      }
+    },
+    "definition": {
+      "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+      "contentVersion": "1.0.0.0",
+      "parameters": {
+        "$authentication": {
+          "defaultValue": {},
+          "type": "SecureObject"
+        },
+        "$connections": {
+          "defaultValue": {},
+          "type": "Object"
+        }
+      },
+      "triggers": {
+        "Bei_Eingang_einer_neuen_E-Mail_(V3)": {
+          "splitOn": "@triggerOutputs()?['body/value']",
+          "metadata": {
+            "Id::AAMkADU1MzdkMDNkLTJkODYtNDlkNS05NWQ2LTBjYzEwMWVmMjNlZgAuAAAAAAAeUw1SkjGdRKuDhtn2SIeQAQB2ZkaCpTKpTZBfCEO7_MjhAAAAAAENAAA=": "Posteingang"
+          },
+          "type": "OpenApiConnectionNotification",
+          "inputs": {
+            "parameters": {
+              "includeAttachments": false,
+              "importance": "Any",
+              "fetchOnlyWithAttachment": false,
+              "folderPath": "Id::AAMkADU1MzdkMDNkLTJkODYtNDlkNS05NWQ2LTBjYzEwMWVmMjNlZgAuAAAAAAAeUw1SkjGdRKuDhtn2SIeQAQB2ZkaCpTKpTZBfCEO7_MjhAAAAAAENAAA="
+            },
+            "host": {
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365",
+              "connectionName": "shared_office365",
+              "operationId": "OnNewEmailV3"
+            },
+            "authentication": "@parameters('$authentication')"
+          }
+        }
+      },
+      "actions": {
+        "In_Tabelle_vorhandene_Zeilen_auflisten": {
+          "runAfter": {},
+          "metadata": {
+            "01JZSI6MEXWKC6KJJ26JBJMMGLFKMRNHHE": "/Migration/Orga/Automation/Kundenliste.xlsx",
+            "tableId": "{8A9D2C6F-F902-46C8-B0F6-3D0796A8B245}"
+          },
+          "type": "OpenApiConnection",
+          "inputs": {
+            "parameters": {
+              "source": "me",
+              "drive": "b!KNEwSluVAUGEmv0Io3Ep0m9rEyoHRphKkRYUhcQ8p3yLcxfWT3jhQYuA3ZW8F-uU",
+              "file": "01JZSI6MEXWKC6KJJ26JBJMMGLFKMRNHHE",
+              "table": "{8A9D2C6F-F902-46C8-B0F6-3D0796A8B245}"
+            },
+            "host": {
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_excelonlinebusiness",
+              "connectionName": "shared_excelonlinebusiness",
+              "operationId": "GetItems"
+            },
+            "authentication": "@parameters('$authentication')"
+          },
+          "runtimeConfiguration": {
+            "paginationPolicy": {
+              "minimumItemCount": 1000
+            }
+          }
+        },
+        "Variable_initialisieren": {
+          "runAfter": {
+            "In_Tabelle_vorhandene_Zeilen_auflisten": [
+              "Succeeded"
+            ]
+          },
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "IstKunde",
+                "type": "boolean",
+                "value": false
+              }
+            ]
+          }
+        },
+        "Auf_alle_anwenden": {
+          "foreach": "@outputs('In_Tabelle_vorhandene_Zeilen_auflisten')?['body/value']",
+          "actions": {
+            "Bedingung": {
+              "actions": {
+                "Bedingung_1": {
+                  "actions": {
+                    "Variable_festlegen": {
+                      "type": "SetVariable",
+                      "inputs": {
+                        "name": "IstKunde",
+                        "value": true
+                      }
+                    }
+                  },
+                  "else": {
+                    "actions": {}
+                  },
+                  "expression": {
+                    "or": [
+                      {
+                        "equals": [
+                          "@toLower(coalesce(items('Auf_alle_anwenden')?['E-Mail'], ''))",
+                          "@toLower(triggerOutputs()?['body/from'])"
+                        ]
+                      },
+                      {
+                        "and": [
+                          {
+                            "contains": [
+                              "@toLower(triggerOutputs()?['body/fromDisplayName'])",
+                              "@toLower(coalesce(items('Auf_alle_anwenden')?['Nachname'], ''))"
+                            ]
+                          },
+                          {
+                            "contains": [
+                              "@toLower(triggerOutputs()?['body/fromDisplayName'])",
+                              "@toLower(coalesce(items('Auf_alle_anwenden')?['Vorname'], ''))"
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  "type": "If"
+                }
+              },
+              "else": {
+                "actions": {}
+              },
+              "expression": {
+                "and": [
+                  {
+                    "equals": [
+                      "@variables('IstKunde')",
+                      "@false"
+                    ]
+                  }
+                ]
+              },
+              "type": "If"
+            }
+          },
+          "runAfter": {
+            "Variable_initialisieren": [
+              "Succeeded"
+            ]
+          },
+          "type": "Foreach",
+          "runtimeConfiguration": {
+            "concurrency": {
+              "repetitions": 1
+            }
+          }
+        },
+        "Bedingung_2": {
+          "actions": {
+            "E-Mail_kennzeichnen_(V2)": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "parameters": {
+                  "messageId": "@triggerOutputs()?['body/id']",
+                  "body/flag/flagStatus": "flagged"
+                },
+                "host": {
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365",
+                  "connectionName": "shared_office365",
+                  "operationId": "Flag_V2"
+                },
+                "authentication": "@parameters('$authentication')"
+              }
+            },
+            "Verzögerung": {
+              "runAfter": {
+                "E-Mail_kennzeichnen_(V2)": [
+                  "Succeeded"
+                ]
+              },
+              "type": "Wait",
+              "inputs": {
+                "interval": {
+                  "count": 5,
+                  "unit": "Second"
+                }
+              }
+            },
+            "E-Mail_verschieben_(V2)": {
+              "runAfter": {
+                "Verzögerung": [
+                  "Succeeded"
+                ]
+              },
+              "metadata": {
+                "Id::AAMkADU1MzdkMDNkLTJkODYtNDlkNS05NWQ2LTBjYzEwMWVmMjNlZgAuAAAAAAAeUw1SkjGdRKuDhtn2SIeQAQC0ckdikbLxTrrCennNNgYLAAOL5h96AAA=": "1_Kunde_offen"
+              },
+              "type": "OpenApiConnection",
+              "inputs": {
+                "parameters": {
+                  "messageId": "@triggerOutputs()?['body/id']",
+                  "folderPath": "Id::AAMkADU1MzdkMDNkLTJkODYtNDlkNS05NWQ2LTBjYzEwMWVmMjNlZgAuAAAAAAAeUw1SkjGdRKuDhtn2SIeQAQC0ckdikbLxTrrCennNNgYLAAOL5h96AAA="
+                },
+                "host": {
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365",
+                  "connectionName": "shared_office365",
+                  "operationId": "MoveV2"
+                },
+                "authentication": "@parameters('$authentication')"
+              }
+            }
+          },
+          "runAfter": {
+            "Auf_alle_anwenden": [
+              "Succeeded"
+            ]
+          },
+          "else": {
+            "actions": {}
+          },
+          "expression": {
+            "and": [
+              {
+                "equals": [
+                  "@variables('IstKunde')",
+                  "@true"
+                ]
+              }
+            ]
+          },
+          "type": "If"
+        }
+      },
+      "outputs": {}
+    },
+    "templateName": null
+  },
+  "schemaVersion": "1.0.0.0"
+}

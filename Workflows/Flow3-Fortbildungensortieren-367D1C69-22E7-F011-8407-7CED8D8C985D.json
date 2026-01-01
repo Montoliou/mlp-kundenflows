@@ -1,0 +1,141 @@
+{
+  "properties": {
+    "connectionReferences": {
+      "shared_office365": {
+        "runtimeSource": "embedded",
+        "connection": {
+          "connectionReferenceLogicalName": "mlpkf_sharedoffice365_71cb6"
+        },
+        "api": {
+          "name": "shared_office365"
+        }
+      }
+    },
+    "definition": {
+      "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+      "contentVersion": "1.0.0.0",
+      "parameters": {
+        "$authentication": {
+          "defaultValue": {},
+          "type": "SecureObject"
+        },
+        "$connections": {
+          "defaultValue": {},
+          "type": "Object"
+        }
+      },
+      "triggers": {
+        "Bei_Eingang_einer_neuen_E-Mail_(V3)": {
+          "splitOn": "@triggerOutputs()?['body/value']",
+          "metadata": {
+            "Id::AAMkADU1MzdkMDNkLTJkODYtNDlkNS05NWQ2LTBjYzEwMWVmMjNlZgAuAAAAAAAeUw1SkjGdRKuDhtn2SIeQAQB2ZkaCpTKpTZBfCEO7_MjhAAAAAAENAAA=": "Posteingang"
+          },
+          "type": "OpenApiConnectionNotification",
+          "inputs": {
+            "parameters": {
+              "folderPath": "Id::AAMkADU1MzdkMDNkLTJkODYtNDlkNS05NWQ2LTBjYzEwMWVmMjNlZgAuAAAAAAAeUw1SkjGdRKuDhtn2SIeQAQB2ZkaCpTKpTZBfCEO7_MjhAAAAAAENAAA="
+            },
+            "host": {
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365",
+              "connectionName": "shared_office365",
+              "operationId": "OnNewEmailV3"
+            },
+            "authentication": "@parameters('$authentication')"
+          }
+        }
+      },
+      "actions": {
+        "Bedingung": {
+          "actions": {
+            "E-Mail_verschieben_(V2)": {
+              "runAfter": {
+                "E-Mail_kennzeichnen_(V2)": [
+                  "Succeeded"
+                ]
+              },
+              "metadata": {
+                "Id::AAMkADU1MzdkMDNkLTJkODYtNDlkNS05NWQ2LTBjYzEwMWVmMjNlZgAuAAAAAAAeUw1SkjGdRKuDhtn2SIeQAQC0ckdikbLxTrrCennNNgYLAAOL5h9_AAA=": "5_Fortbildungen"
+              },
+              "type": "OpenApiConnection",
+              "inputs": {
+                "parameters": {
+                  "messageId": "@triggerOutputs()?['body/id']",
+                  "folderPath": "Id::AAMkADU1MzdkMDNkLTJkODYtNDlkNS05NWQ2LTBjYzEwMWVmMjNlZgAuAAAAAAAeUw1SkjGdRKuDhtn2SIeQAQC0ckdikbLxTrrCennNNgYLAAOL5h9_AAA="
+                },
+                "host": {
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365",
+                  "connectionName": "shared_office365",
+                  "operationId": "MoveV2"
+                },
+                "authentication": "@parameters('$authentication')"
+              }
+            },
+            "E-Mail_kennzeichnen_(V2)": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "parameters": {
+                  "messageId": "@triggerOutputs()?['body/id']",
+                  "body/flag/flagStatus": "flagged"
+                },
+                "host": {
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365",
+                  "connectionName": "shared_office365",
+                  "operationId": "Flag_V2"
+                },
+                "authentication": "@parameters('$authentication')"
+              }
+            }
+          },
+          "runAfter": {},
+          "else": {
+            "actions": {}
+          },
+          "expression": {
+            "or": [
+              {
+                "contains": [
+                  "@triggerOutputs()?['body/subject']",
+                  "Fortbildung"
+                ]
+              },
+              {
+                "contains": [
+                  "@triggerOutputs()?['body/subject']",
+                  "Webinar"
+                ]
+              },
+              {
+                "contains": [
+                  "@triggerOutputs()?['body/from']",
+                  "bildungsmanagement"
+                ]
+              },
+              {
+                "contains": [
+                  "@triggerOutputs()?['body/from']",
+                  "stefanie.theres@mlp.de"
+                ]
+              },
+              {
+                "contains": [
+                  "@triggerOutputs()?['body/from']",
+                  "birgit.wagner@mlp.de"
+                ]
+              },
+              {
+                "contains": [
+                  "@triggerOutputs()?['body/from']",
+                  "Judith.Schneider@mlp.de"
+                ]
+              }
+            ]
+          },
+          "type": "If"
+        }
+      },
+      "outputs": {}
+    },
+    "templateName": null
+  },
+  "schemaVersion": "1.0.0.0"
+}

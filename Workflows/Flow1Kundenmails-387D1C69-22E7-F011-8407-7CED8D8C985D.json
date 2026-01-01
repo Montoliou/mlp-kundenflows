@@ -1,0 +1,487 @@
+{
+  "properties": {
+    "connectionReferences": {
+      "shared_office365": {
+        "runtimeSource": "embedded",
+        "connection": {
+          "connectionReferenceLogicalName": "mlpkf_sharedoffice365_71cb6"
+        },
+        "api": {
+          "name": "shared_office365"
+        }
+      },
+      "shared_sharepointonline": {
+        "runtimeSource": "embedded",
+        "connection": {
+          "connectionReferenceLogicalName": "mlpkf_sharedsharepointonline_83559"
+        },
+        "api": {
+          "name": "shared_sharepointonline"
+        }
+      }
+    },
+    "definition": {
+      "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+      "contentVersion": "1.0.0.0",
+      "parameters": {
+        "$authentication": {
+          "defaultValue": {},
+          "type": "SecureObject"
+        },
+        "$connections": {
+          "defaultValue": {},
+          "type": "Object"
+        }
+      },
+      "triggers": {
+        "Bei_Eingang_einer_neuen_E-Mail_(V3)": {
+          "splitOn": "@triggerOutputs()?['body/value']",
+          "metadata": {
+            "Id::AAMkADU1MzdkMDNkLTJkODYtNDlkNS05NWQ2LTBjYzEwMWVmMjNlZgAuAAAAAAAeUw1SkjGdRKuDhtn2SIeQAQB2ZkaCpTKpTZBfCEO7_MjhAAAAAAENAAA=": "Posteingang",
+            "operationMetadataId": "7b69ea76-ea5e-4a42-af27-15c16da5bb4b"
+          },
+          "type": "OpenApiConnectionNotification",
+          "inputs": {
+            "parameters": {
+              "includeAttachments": false,
+              "importance": "Any",
+              "fetchOnlyWithAttachment": false,
+              "folderPath": "Id::AAMkADU1MzdkMDNkLTJkODYtNDlkNS05NWQ2LTBjYzEwMWVmMjNlZgAuAAAAAAAeUw1SkjGdRKuDhtn2SIeQAQB2ZkaCpTKpTZBfCEO7_MjhAAAAAAENAAA="
+            },
+            "host": {
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365",
+              "connectionName": "shared_office365",
+              "operationId": "OnNewEmailV3"
+            },
+            "authentication": "@parameters('$authentication')"
+          }
+        }
+      },
+      "actions": {
+        "Elemente_abrufen": {
+          "runAfter": {
+            "Var:_SLA": [
+              "Succeeded"
+            ]
+          },
+          "metadata": {
+            "operationMetadataId": "b22c216a-830c-4003-9436-d73ba7b213b2"
+          },
+          "type": "OpenApiConnection",
+          "inputs": {
+            "parameters": {
+              "dataset": "https://mlpse-my.sharepoint.com/personal/apeters_mlp-ag_net",
+              "table": "722d67d0-6261-4f9f-8f3a-61278faca161",
+              "$top": 600
+            },
+            "host": {
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline",
+              "connectionName": "shared_sharepointonline",
+              "operationId": "GetItems"
+            },
+            "authentication": "@parameters('$authentication')"
+          }
+        },
+        "Var:_EmailAbsender": {
+          "runAfter": {},
+          "metadata": {
+            "operationMetadataId": "750ee0b3-f0f9-457d-8388-c41f1b2dbd4d"
+          },
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "EmailAbsender",
+                "type": "string",
+                "value": "@toLower(triggerOutputs()?['body/from'])"
+              }
+            ]
+          }
+        },
+        "Var:_DisplayName": {
+          "runAfter": {
+            "Var:_EmailAbsender": [
+              "Succeeded"
+            ]
+          },
+          "metadata": {
+            "operationMetadataId": "99589395-4ba1-4ea8-8562-4594eb2b1167"
+          },
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "DisplayName",
+                "type": "string",
+                "value": "@toLower(coalesce(triggerOutputs()?['body/fromDisplayName'], ''))"
+              }
+            ]
+          }
+        },
+        "Var:_Betreff": {
+          "runAfter": {
+            "Var:_DisplayName": [
+              "Succeeded"
+            ]
+          },
+          "metadata": {
+            "operationMetadataId": "488d7d58-6ec5-4bae-b0e2-1fbafe247ebd"
+          },
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "Betreff",
+                "type": "string",
+                "value": "@toLower(coalesce(triggerOutputs()?['body/subject'], ''))"
+              }
+            ]
+          }
+        },
+        "Var:_BodyText": {
+          "runAfter": {
+            "Var:_Betreff": [
+              "Succeeded"
+            ]
+          },
+          "metadata": {
+            "operationMetadataId": "cf34f23e-6d87-4678-9215-4aac3fb8b836"
+          },
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "BodyText",
+                "type": "string",
+                "value": "@toLower(coalesce(triggerOutputs()?['body/bodyPreview'], ''))"
+              }
+            ]
+          }
+        },
+        "Var:_KundeGefunden": {
+          "runAfter": {
+            "Var:_BodyText": [
+              "Succeeded"
+            ]
+          },
+          "metadata": {
+            "operationMetadataId": "84046a8f-9d24-48fc-a2b3-496c2e5921c0"
+          },
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "KundeGefunden",
+                "type": "boolean",
+                "value": false
+              }
+            ]
+          }
+        },
+        "Array_filtern": {
+          "runAfter": {
+            "Elemente_abrufen": [
+              "Succeeded"
+            ]
+          },
+          "metadata": {
+            "operationMetadataId": "6f121fbf-9dcb-4b67-aa6f-4a27b2e63546"
+          },
+          "type": "Query",
+          "inputs": {
+            "from": "@outputs('Elemente_abrufen')?['body/value']",
+            "where": "@or(or(equals(toLower(coalesce(item()?['field_7'], '')), variables('EmailAbsender')),and(contains(variables('DisplayName'), toLower(coalesce(item()?['field_4'], ''))),contains(variables('DisplayName'), toLower(coalesce(item()?['field_5'], ''))))),or(and(contains(variables('Betreff'), toLower(coalesce(item()?['field_4'], ''))),contains(variables('Betreff'), toLower(coalesce(item()?['field_5'], '')))),and(contains(variables('BodyText'), toLower(coalesce(item()?['field_4'], ''))),contains(variables('BodyText'), toLower(coalesce(item()?['field_5'], ''))))))"
+          }
+        },
+        "Var:_SLA": {
+          "runAfter": {
+            "Var:_KundeGefunden": [
+              "Succeeded"
+            ]
+          },
+          "metadata": {
+            "operationMetadataId": "d0dfbb66-6a64-496f-9d5f-fbb1194ed1c2"
+          },
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "SLA",
+                "type": "string",
+                "value": "C"
+              }
+            ]
+          }
+        },
+        "SachCheck": {
+          "runAfter": {
+            "Array_filtern": [
+              "Succeeded"
+            ]
+          },
+          "metadata": {
+            "operationMetadataId": "d4754eea-ee27-481a-bb13-ead08f109312"
+          },
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "IstSachversicherung",
+                "type": "boolean",
+                "value": false
+              }
+            ]
+          }
+        },
+        "Sachversicherung_Check": {
+          "actions": {
+            "Weist_Outlook-Kategorie_Delegiert_zu": {
+              "runAfter": {
+                "E-Mail_an_Assistenz_weiterleiten": [
+                  "Succeeded"
+                ]
+              },
+              "metadata": {
+                "operationMetadataId": "7202c34a-98ad-415a-9f07-f9edfbf97e79"
+              },
+              "type": "OpenApiConnection",
+              "inputs": {
+                "parameters": {
+                  "messageId": "@triggerOutputs()?['body/id']",
+                  "category": "Delegiert"
+                },
+                "host": {
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365",
+                  "connectionName": "shared_office365",
+                  "operationId": "AssignCategory"
+                },
+                "authentication": "@parameters('$authentication')"
+              }
+            },
+            "Verzögerung_1": {
+              "runAfter": {
+                "Weist_Outlook-Kategorie_Delegiert_zu": [
+                  "Succeeded"
+                ]
+              },
+              "metadata": {
+                "operationMetadataId": "a29f9c90-080a-4646-b124-b096db4b2f40"
+              },
+              "type": "Wait",
+              "inputs": {
+                "interval": {
+                  "count": 5,
+                  "unit": "Second"
+                }
+              }
+            },
+            "E-Mail_verschieben_nach_2_Kunde_done": {
+              "runAfter": {
+                "Verzögerung_1": [
+                  "Succeeded"
+                ]
+              },
+              "metadata": {
+                "Id::AAMkADU1MzdkMDNkLTJkODYtNDlkNS05NWQ2LTBjYzEwMWVmMjNlZgAuAAAAAAAeUw1SkjGdRKuDhtn2SIeQAQC0ckdikbLxTrrCennNNgYLAAOL5h97AAA=": "2_Kunde_done",
+                "operationMetadataId": "af4bf891-e367-4c6d-bffd-c596c1a6850d"
+              },
+              "type": "OpenApiConnection",
+              "inputs": {
+                "parameters": {
+                  "messageId": "@triggerOutputs()?['body/id']",
+                  "folderPath": "Id::AAMkADU1MzdkMDNkLTJkODYtNDlkNS05NWQ2LTBjYzEwMWVmMjNlZgAuAAAAAAAeUw1SkjGdRKuDhtn2SIeQAQC0ckdikbLxTrrCennNNgYLAAOL5h97AAA="
+                },
+                "host": {
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365",
+                  "connectionName": "shared_office365",
+                  "operationId": "MoveV2"
+                },
+                "authentication": "@parameters('$authentication')"
+              }
+            },
+            "E-Mail_an_Assistenz_weiterleiten": {
+              "metadata": {
+                "operationMetadataId": "718fccb6-7673-4911-b2c7-10da806f4b3d"
+              },
+              "type": "OpenApiConnection",
+              "inputs": {
+                "parameters": {
+                  "message_id": "@triggerOutputs()?['body/id']",
+                  "body/ToRecipients": "julia.moeller@mlp.de",
+                  "body/Comment": "Hallo Julia,\n\nwärest du so lieb und würdest dir anhängende Mail einmal anschauen?\n\nOriginalbetreff: @{triggerOutputs()?['body/subject']}\nEmpfangen am: @{triggerOutputs()?['body/receivedDateTime']}\n\nDanke :-*\n\nAndi\n"
+                },
+                "host": {
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365",
+                  "connectionName": "shared_office365",
+                  "operationId": "ForwardEmail_V2"
+                },
+                "authentication": "@parameters('$authentication')"
+              }
+            }
+          },
+          "runAfter": {
+            "Variable_festlegen": [
+              "Succeeded"
+            ]
+          },
+          "else": {
+            "actions": {
+              "Bedingung": {
+                "actions": {
+                  "E-Mail_kennzeichnen_(V2)": {
+                    "runAfter": {
+                      "Mehreren_E-Mails_eine_Kategorie_zuweisen": [
+                        "Succeeded"
+                      ]
+                    },
+                    "metadata": {
+                      "operationMetadataId": "b16887a9-4cca-478a-b0d3-2fce8473e7ec"
+                    },
+                    "type": "OpenApiConnection",
+                    "inputs": {
+                      "parameters": {
+                        "messageId": "@triggerOutputs()?['body/id']",
+                        "body/flag/flagStatus": "flagged"
+                      },
+                      "host": {
+                        "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365",
+                        "connectionName": "shared_office365",
+                        "operationId": "Flag_V2"
+                      },
+                      "authentication": "@parameters('$authentication')"
+                    }
+                  },
+                  "Verzögerung": {
+                    "runAfter": {
+                      "E-Mail_kennzeichnen_(V2)": [
+                        "Succeeded"
+                      ]
+                    },
+                    "metadata": {
+                      "operationMetadataId": "499d3e6a-931d-43fc-829a-32720bf915a3"
+                    },
+                    "type": "Wait",
+                    "inputs": {
+                      "interval": {
+                        "count": 5,
+                        "unit": "Second"
+                      }
+                    }
+                  },
+                  "E-Mail_verschieben_nach_1_Kunde_offen": {
+                    "runAfter": {
+                      "Verzögerung": [
+                        "Succeeded"
+                      ]
+                    },
+                    "metadata": {
+                      "Id::AAMkADU1MzdkMDNkLTJkODYtNDlkNS05NWQ2LTBjYzEwMWVmMjNlZgAuAAAAAAAeUw1SkjGdRKuDhtn2SIeQAQC0ckdikbLxTrrCennNNgYLAAOL5h96AAA=": "1_Kunde_offen",
+                      "operationMetadataId": "92d2a39d-c4ac-4b77-91c7-cba0c873dd59"
+                    },
+                    "type": "OpenApiConnection",
+                    "inputs": {
+                      "parameters": {
+                        "messageId": "@triggerOutputs()?['body/id']",
+                        "folderPath": "Id::AAMkADU1MzdkMDNkLTJkODYtNDlkNS05NWQ2LTBjYzEwMWVmMjNlZgAuAAAAAAAeUw1SkjGdRKuDhtn2SIeQAQC0ckdikbLxTrrCennNNgYLAAOL5h96AAA="
+                      },
+                      "host": {
+                        "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365",
+                        "connectionName": "shared_office365",
+                        "operationId": "MoveV2"
+                      },
+                      "authentication": "@parameters('$authentication')"
+                    }
+                  },
+                  "KategorieFinden": {
+                    "metadata": {
+                      "operationMetadataId": "667ce48e-9f5c-48e9-a020-449b4f8e3f94"
+                    },
+                    "type": "SetVariable",
+                    "inputs": {
+                      "name": "SLA",
+                      "value": "@if(\r\n  or(\r\n    contains(variables('Betreff'), 'finanzierung'),\r\n    contains(variables('Betreff'), 'frist'),\r\n    contains(variables('Betreff'), 'dringend'),\r\n    contains(variables('Betreff'), 'schaden'),\r\n    contains(variables('Betreff'), 'sofort'),\r\n    contains(variables('Betreff'), 'eilig'),\r\n    contains(variables('BodyText'), 'finanzierung'),\r\n    contains(variables('BodyText'), 'frist'),\r\n    contains(variables('BodyText'), 'dringend'),\r\n    contains(variables('BodyText'), 'schaden'),\r\n    contains(variables('BodyText'), 'sofort'),\r\n    contains(variables('BodyText'), 'eilig')\r\n  ),\r\n  'A',\r\n  if(\r\n    or(\r\n      contains(variables('Betreff'), 'termin'),\r\n      contains(variables('Betreff'), 'angebot'),\r\n      contains(variables('Betreff'), 'besprechung'),\r\n      contains(variables('BodyText'), 'termin'),\r\n      contains(variables('BodyText'), 'angebot'),\r\n      contains(variables('BodyText'), 'besprechung')\r\n    ),\r\n    'B',\r\n    'C'\r\n  )\r\n)"
+                    }
+                  },
+                  "Mehreren_E-Mails_eine_Kategorie_zuweisen": {
+                    "runAfter": {
+                      "KategorieFinden": [
+                        "Succeeded"
+                      ]
+                    },
+                    "metadata": {
+                      "operationMetadataId": "066017ca-3a88-4ec5-8f35-c5dbc42143df"
+                    },
+                    "type": "OpenApiConnection",
+                    "inputs": {
+                      "parameters": {
+                        "categoryName": "@if(equals(variables('SLA'), 'A'), 'A-Heute', if(equals(variables('SLA'), 'B'), 'B-Woche', 'C-Nächste'))",
+                        "messageIds": [
+                          "@triggerOutputs()?['body/id']"
+                        ]
+                      },
+                      "host": {
+                        "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365",
+                        "connectionName": "shared_office365",
+                        "operationId": "AssignCategoryBulk"
+                      },
+                      "authentication": "@parameters('$authentication')"
+                    }
+                  }
+                },
+                "else": {
+                  "actions": {}
+                },
+                "expression": {
+                  "and": [
+                    {
+                      "greater": [
+                        "@length(body('Array_filtern'))",
+                        0
+                      ]
+                    }
+                  ]
+                },
+                "metadata": {
+                  "operationMetadataId": "e6cdf6c3-2697-42be-b318-fc1222ea37de"
+                },
+                "type": "If"
+              }
+            }
+          },
+          "expression": {
+            "and": [
+              {
+                "equals": [
+                  "@variables('IstSachversicherung')",
+                  "@true"
+                ]
+              }
+            ]
+          },
+          "metadata": {
+            "operationMetadataId": "432e1669-f200-4a9c-a84f-71b7486d7d69"
+          },
+          "type": "If"
+        },
+        "Variable_festlegen": {
+          "runAfter": {
+            "SachCheck": [
+              "Succeeded"
+            ]
+          },
+          "metadata": {
+            "operationMetadataId": "1e9e7c73-db3b-485d-a114-c065e38ea32a"
+          },
+          "type": "SetVariable",
+          "inputs": {
+            "name": "IstSachversicherung",
+            "value": "@or(\n  contains(toLower(concat(variables('Betreff'), ' ', variables('BodyText'))), 'hausrat'),\n  contains(toLower(concat(variables('Betreff'), ' ', variables('BodyText'))), 'wohngebäude'),\n  contains(toLower(concat(variables('Betreff'), ' ', variables('BodyText'))), 'haftpflicht'),\n  contains(toLower(concat(variables('Betreff'), ' ', variables('BodyText'))), 'phv'),\n  contains(toLower(concat(variables('Betreff'), ' ', variables('BodyText'))), 'bhv'),\n  contains(toLower(concat(variables('Betreff'), ' ', variables('BodyText'))), 'berufshaftpflicht'),\n  contains(toLower(concat(variables('Betreff'), ' ', variables('BodyText'))), 'rechtsschutz'),\n  contains(toLower(concat(variables('Betreff'), ' ', variables('BodyText'))), 'unfallversicherung'),\n  contains(toLower(concat(variables('Betreff'), ' ', variables('BodyText'))), 'sachversicherung'),\n  contains(toLower(concat(variables('Betreff'), ' ', variables('BodyText'))), 'glasversicherung'),\n  contains(toLower(concat(variables('Betreff'), ' ', variables('BodyText'))), 'elementar'),\n  contains(toLower(concat(variables('Betreff'), ' ', variables('BodyText'))), 'kfz'),\n  contains(toLower(concat(variables('Betreff'), ' ', variables('BodyText'))), 'kasko'),\n  contains(toLower(concat(variables('Betreff'), ' ', variables('BodyText'))), 'autoversicherung')\n)"
+          }
+        }
+      },
+      "outputs": {}
+    },
+    "templateName": null
+  },
+  "schemaVersion": "1.0.0.0"
+}

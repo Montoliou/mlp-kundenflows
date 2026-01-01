@@ -1,0 +1,296 @@
+{
+  "properties": {
+    "connectionReferences": {
+      "shared_office365": {
+        "runtimeSource": "embedded",
+        "connection": {
+          "connectionReferenceLogicalName": "mlpkf_sharedoffice365_71cb6"
+        },
+        "api": {
+          "name": "shared_office365"
+        }
+      },
+      "shared_sharepointonline": {
+        "runtimeSource": "embedded",
+        "connection": {
+          "connectionReferenceLogicalName": "mlpkf_sharedsharepointonline_83559"
+        },
+        "api": {
+          "name": "shared_sharepointonline"
+        }
+      },
+      "shared_onedriveforbusiness": {
+        "runtimeSource": "embedded",
+        "connection": {
+          "connectionReferenceLogicalName": "mlpkf_sharedonedriveforbusiness_e8b5e"
+        },
+        "api": {
+          "name": "shared_onedriveforbusiness"
+        }
+      }
+    },
+    "definition": {
+      "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+      "contentVersion": "1.0.0.0",
+      "parameters": {
+        "$authentication": {
+          "defaultValue": {},
+          "type": "SecureObject"
+        },
+        "$connections": {
+          "defaultValue": {},
+          "type": "Object"
+        }
+      },
+      "triggers": {
+        "Bei_Eingang_einer_neuen_E-Mail_(V3)": {
+          "splitOn": "@triggerOutputs()?['body/value']",
+          "type": "OpenApiConnectionNotification",
+          "inputs": {
+            "parameters": {
+              "subjectFilter": "MLP_AUTOPROTOKOLL",
+              "fetchOnlyWithAttachment": false
+            },
+            "host": {
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365",
+              "connectionName": "shared_office365",
+              "operationId": "OnNewEmailV3"
+            },
+            "authentication": "@parameters('$authentication')"
+          }
+        }
+      },
+      "actions": {
+        "Nachname": {
+          "runAfter": {},
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "varNachname",
+                "type": "string"
+              }
+            ]
+          }
+        },
+        "Familiennummer": {
+          "runAfter": {
+            "Nachname": [
+              "Succeeded"
+            ]
+          },
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "varFamiliennummer",
+                "type": "string"
+              }
+            ]
+          }
+        },
+        "Ordnername": {
+          "runAfter": {
+            "Familiennummer": [
+              "Succeeded"
+            ]
+          },
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "varOrdnername",
+                "type": "string"
+              }
+            ]
+          }
+        },
+        "Datum": {
+          "runAfter": {
+            "Ordnername": [
+              "Succeeded"
+            ]
+          },
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "varDatum",
+                "type": "string"
+              }
+            ]
+          }
+        },
+        "Nachname_festlegen": {
+          "runAfter": {
+            "Datum": [
+              "Succeeded"
+            ]
+          },
+          "type": "SetVariable",
+          "inputs": {
+            "name": "varNachname",
+            "value": "@last(split(triggerOutputs()?['body/subject'], ' '))"
+          }
+        },
+        "Elemente_abrufen": {
+          "runAfter": {
+            "Nachname_festlegen": [
+              "Succeeded"
+            ]
+          },
+          "type": "OpenApiConnection",
+          "inputs": {
+            "parameters": {
+              "dataset": "https://mlpse-my.sharepoint.com/personal/apeters_mlp-ag_net/",
+              "table": "3826df76-371d-4184-afd9-e09f120037a0",
+              "$filter": "startswith(Title, '@{variables('varNachname')},')"
+            },
+            "host": {
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline",
+              "connectionName": "shared_sharepointonline",
+              "operationId": "GetItems"
+            },
+            "authentication": "@parameters('$authentication')"
+          }
+        },
+        "Bedingung": {
+          "actions": {
+            "Familiennummer_festlegen": {
+              "type": "SetVariable",
+              "inputs": {
+                "name": "varFamiliennummer",
+                "value": "@string(first(outputs('Elemente_abrufen')?['body/value'])?['field_2'])"
+              }
+            },
+            "Elemente_abrufen_1": {
+              "runAfter": {
+                "Familiennummer_festlegen": [
+                  "Succeeded"
+                ]
+              },
+              "type": "OpenApiConnection",
+              "inputs": {
+                "parameters": {
+                  "dataset": "https://mlpse-my.sharepoint.com/personal/apeters_mlp-ag_net/",
+                  "table": "e39c2c73-3af1-4c2f-b461-7317090a60bd",
+                  "$filter": "ID gt 0"
+                },
+                "host": {
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline",
+                  "connectionName": "shared_sharepointonline",
+                  "operationId": "GetItems"
+                },
+                "authentication": "@parameters('$authentication')"
+              }
+            },
+            "Ordnername_festlegen": {
+              "runAfter": {
+                "Elemente_abrufen_1": [
+                  "Succeeded"
+                ]
+              },
+              "type": "SetVariable",
+              "inputs": {
+                "name": "varOrdnername",
+                "value": "@first(outputs('Elemente_abrufen_1')?['body/value'])?['Ordnername']"
+              }
+            },
+            "Datei_erstellen": {
+              "runAfter": {
+                "Ordnername_festlegen": [
+                  "Succeeded"
+                ]
+              },
+              "type": "OpenApiConnection",
+              "inputs": {
+                "parameters": {
+                  "folderPath": "/Kunden/@{variables('varOrdnername')}/10_Protokolle",
+                  "name": "@{variables('varDatum')}_Protokoll.md",
+                  "body": "#@{triggerOutputs()?['body/subject']}\n---\n@{triggerOutputs()?['body/body']}"
+                },
+                "host": {
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_onedriveforbusiness",
+                  "connectionName": "shared_onedriveforbusiness",
+                  "operationId": "CreateFile"
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "runtimeConfiguration": {
+                "contentTransfer": {
+                  "transferMode": "Chunked"
+                }
+              }
+            },
+            "E-Mail_verschieben_2_Kunde_done": {
+              "runAfter": {
+                "Datei_erstellen": [
+                  "Succeeded"
+                ]
+              },
+              "metadata": {
+                "Id::AAMkADU1MzdkMDNkLTJkODYtNDlkNS05NWQ2LTBjYzEwMWVmMjNlZgAuAAAAAAAeUw1SkjGdRKuDhtn2SIeQAQB2ZkaCpTKpTZBfCEO7_MjhAAADQmUHAAA=": "All Documents",
+                "Id::AAMkADU1MzdkMDNkLTJkODYtNDlkNS05NWQ2LTBjYzEwMWVmMjNlZgAuAAAAAAAeUw1SkjGdRKuDhtn2SIeQAQB2ZkaCpTKpTZBfCEO7_MjhAAAAAAENAAA=": "Posteingang",
+                "Id::AAMkADU1MzdkMDNkLTJkODYtNDlkNS05NWQ2LTBjYzEwMWVmMjNlZgAuAAAAAAAeUw1SkjGdRKuDhtn2SIeQAQC0ckdikbLxTrrCennNNgYLAAOL5h97AAA=": "2_Kunde_done"
+              },
+              "type": "OpenApiConnection",
+              "inputs": {
+                "parameters": {
+                  "messageId": "@triggerOutputs()?['body/id']",
+                  "folderPath": "Id::AAMkADU1MzdkMDNkLTJkODYtNDlkNS05NWQ2LTBjYzEwMWVmMjNlZgAuAAAAAAAeUw1SkjGdRKuDhtn2SIeQAQC0ckdikbLxTrrCennNNgYLAAOL5h97AAA="
+                },
+                "host": {
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365",
+                  "connectionName": "shared_office365",
+                  "operationId": "MoveV2"
+                },
+                "authentication": "@parameters('$authentication')"
+              }
+            }
+          },
+          "runAfter": {
+            "Elemente_abrufen": [
+              "Succeeded"
+            ]
+          },
+          "else": {
+            "actions": {
+              "E-Mail_verschieben_(V2)": {
+                "metadata": {
+                  "Id::AAMkADU1MzdkMDNkLTJkODYtNDlkNS05NWQ2LTBjYzEwMWVmMjNlZgAuAAAAAAAeUw1SkjGdRKuDhtn2SIeQAQC0ckdikbLxTrrCennNNgYLAAOL5h98AAA=": "3_ohneKunde_offen"
+                },
+                "type": "OpenApiConnection",
+                "inputs": {
+                  "parameters": {
+                    "messageId": "@triggerOutputs()?['body/id']",
+                    "folderPath": "Id::AAMkADU1MzdkMDNkLTJkODYtNDlkNS05NWQ2LTBjYzEwMWVmMjNlZgAuAAAAAAAeUw1SkjGdRKuDhtn2SIeQAQC0ckdikbLxTrrCennNNgYLAAOL5h98AAA="
+                  },
+                  "host": {
+                    "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365",
+                    "connectionName": "shared_office365",
+                    "operationId": "MoveV2"
+                  },
+                  "authentication": "@parameters('$authentication')"
+                }
+              }
+            }
+          },
+          "expression": {
+            "and": [
+              {
+                "greater": [
+                  "@length(outputs('Elemente_abrufen')?['body/value'])",
+                  0
+                ]
+              }
+            ]
+          },
+          "type": "If"
+        }
+      },
+      "outputs": {}
+    },
+    "templateName": null
+  },
+  "schemaVersion": "1.0.0.0"
+}

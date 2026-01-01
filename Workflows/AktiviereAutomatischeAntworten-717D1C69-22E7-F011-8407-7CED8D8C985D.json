@@ -1,0 +1,80 @@
+{
+  "properties": {
+    "connectionReferences": {
+      "shared_office365": {
+        "runtimeSource": "embedded",
+        "connection": {
+          "connectionReferenceLogicalName": "mlpkf_sharedoffice365_71cb6"
+        },
+        "api": {
+          "name": "shared_office365"
+        }
+      }
+    },
+    "definition": {
+      "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+      "contentVersion": "1.0.0.0",
+      "parameters": {
+        "$authentication": {
+          "defaultValue": {},
+          "type": "SecureObject"
+        },
+        "$connections": {
+          "defaultValue": {},
+          "type": "Object"
+        }
+      },
+      "triggers": {
+        "Wenn_ein_anstehender_Termin_in_Kürze_startet_(V3)": {
+          "recurrence": {
+            "frequency": "Minute",
+            "interval": 1
+          },
+          "evaluatedRecurrence": {
+            "frequency": "Minute",
+            "interval": 1
+          },
+          "splitOn": "@triggerOutputs()?['body/value']",
+          "type": "OpenApiConnection",
+          "inputs": {
+            "parameters": {
+              "table": "AAMkADU1MzdkMDNkLTJkODYtNDlkNS05NWQ2LTBjYzEwMWVmMjNlZgBGAAAAAAAeUw1SkjGdRKuDhtn2SIeQBwB2ZkaCpTKpTZBfCEO7_MjhAAAAAAEGAAC0ckdikbLxTrrCennNNgYLAAAVYjriAAA=",
+              "lookAheadTimeInMinutes": 10
+            },
+            "host": {
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365",
+              "connectionName": "shared_office365",
+              "operationId": "OnUpcomingEventsV3"
+            },
+            "authentication": "@parameters('$authentication')"
+          }
+        }
+      },
+      "actions": {
+        "Automatische_Antworten_einrichten_(V2)": {
+          "runAfter": {},
+          "type": "OpenApiConnection",
+          "inputs": {
+            "parameters": {
+              "body/automaticRepliesSetting/status": "Scheduled",
+              "body/automaticRepliesSetting/externalAudience": "all",
+              "body/automaticRepliesSetting/scheduledStartDateTime/dateTime": "@triggerOutputs()?['body/start']",
+              "body/automaticRepliesSetting/scheduledEndDateTime/dateTime": "@triggerOutputs()?['body/end']",
+              "body/automaticRepliesSetting/internalReplyMessage": "Ich bin gerade in einem Kundengespräch oder einer Fortbildung. E-Mails werden nur zur Kenntnis genommen. ",
+              "body/automaticRepliesSetting/externalReplyMessage": "Hallo, ich befinde mich gerade in einem Beratungsgespräch. Ihre Mail wird direkt danach gelesen. "
+            },
+            "host": {
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365",
+              "connectionName": "shared_office365",
+              "operationId": "SetAutomaticRepliesSetting_V2"
+            },
+            "authentication": "@parameters('$authentication')"
+          }
+        }
+      },
+      "outputs": {}
+    },
+    "templateName": null
+  },
+  "schemaVersion": "1.0.0.0"
+}
