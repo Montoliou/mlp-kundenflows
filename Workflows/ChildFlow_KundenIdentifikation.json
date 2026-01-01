@@ -1,0 +1,172 @@
+{
+  "properties": {
+    "connectionReferences": {
+      "shared_sharepointonline": {
+        "runtimeSource": "invoker",
+        "connection": {
+          "connectionReferenceLogicalName": "mlpkf_sharedsharepointonline_83559"
+        },
+        "api": {
+          "name": "shared_sharepointonline"
+        }
+      }
+    },
+    "definition": {
+      "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+      "contentVersion": "1.0.0.0",
+      "parameters": {
+        "$authentication": {
+          "defaultValue": {},
+          "type": "SecureObject"
+        },
+        "$connections": {
+          "defaultValue": {},
+          "type": "Object"
+        }
+      },
+      "triggers": {
+        "manual": {
+          "type": "Request",
+          "kind": "Button",
+          "inputs": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "EmailAbsender": {
+                  "type": "string",
+                  "description": "E-Mail-Adresse des Absenders (lowercase)"
+                },
+                "DisplayName": {
+                  "type": "string",
+                  "description": "Anzeigename des Absenders (lowercase)"
+                },
+                "Betreff": {
+                  "type": "string",
+                  "description": "E-Mail-Betreff (lowercase)"
+                },
+                "BodyText": {
+                  "type": "string",
+                  "description": "E-Mail-Body Preview (lowercase)"
+                }
+              },
+              "required": [
+                "EmailAbsender"
+              ]
+            }
+          }
+        }
+      },
+      "actions": {
+        "Kommentar_Flow_Zweck": {
+          "type": "Compose",
+          "inputs": "Dieser Child-Flow sucht einen Kunden in der SharePoint-Liste anhand von E-Mail-Adresse, Name im DisplayName, Betreff oder Body. Rückgabe: KundeGefunden (Boolean), KundenDaten (Object), AnzahlTreffer (Integer)",
+          "runAfter": {}
+        },
+        "Elemente_abrufen": {
+          "runAfter": {
+            "Kommentar_Flow_Zweck": [
+              "Succeeded"
+            ]
+          },
+          "metadata": {
+            "operationMetadataId": "b22c216a-830c-4003-9436-d73ba7b213b2"
+          },
+          "type": "OpenApiConnection",
+          "inputs": {
+            "parameters": {
+              "dataset": "https://mlpse-my.sharepoint.com/personal/apeters_mlp-ag_net",
+              "table": "722d67d0-6261-4f9f-8f3a-61278faca161",
+              "$top": 600
+            },
+            "host": {
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline",
+              "connectionName": "shared_sharepointonline",
+              "operationId": "GetItems"
+            },
+            "authentication": "@parameters('$authentication')"
+          }
+        },
+        "Array_filtern": {
+          "runAfter": {
+            "Elemente_abrufen": [
+              "Succeeded"
+            ]
+          },
+          "metadata": {
+            "operationMetadataId": "6f121fbf-9dcb-4b67-aa6f-4a27b2e63546"
+          },
+          "type": "Query",
+          "inputs": {
+            "from": "@outputs('Elemente_abrufen')?['body/value']",
+            "where": "@or(or(equals(toLower(coalesce(item()?['field_7'], '')), triggerBody()?['EmailAbsender']),and(contains(triggerBody()?['DisplayName'], toLower(coalesce(item()?['field_4'], ''))),contains(triggerBody()?['DisplayName'], toLower(coalesce(item()?['field_5'], ''))))),or(and(contains(triggerBody()?['Betreff'], toLower(coalesce(item()?['field_4'], ''))),contains(triggerBody()?['Betreff'], toLower(coalesce(item()?['field_5'], '')))),and(contains(triggerBody()?['BodyText'], toLower(coalesce(item()?['field_4'], ''))),contains(triggerBody()?['BodyText'], toLower(coalesce(item()?['field_5'], ''))))))"
+          }
+        },
+        "Anzahl_Treffer_berechnen": {
+          "runAfter": {
+            "Array_filtern": [
+              "Succeeded"
+            ]
+          },
+          "type": "Compose",
+          "inputs": "@length(body('Array_filtern'))"
+        },
+        "Kunde_gefunden_Flag": {
+          "runAfter": {
+            "Anzahl_Treffer_berechnen": [
+              "Succeeded"
+            ]
+          },
+          "type": "Compose",
+          "inputs": "@greater(outputs('Anzahl_Treffer_berechnen'), 0)"
+        },
+        "Erste_Treffer_oder_null": {
+          "runAfter": {
+            "Kunde_gefunden_Flag": [
+              "Succeeded"
+            ]
+          },
+          "type": "Compose",
+          "inputs": "@if(outputs('Kunde_gefunden_Flag'), first(body('Array_filtern')), null)"
+        },
+        "Response": {
+          "runAfter": {
+            "Erste_Treffer_oder_null": [
+              "Succeeded"
+            ]
+          },
+          "type": "Response",
+          "kind": "Http",
+          "inputs": {
+            "statusCode": 200,
+            "body": {
+              "KundeGefunden": "@outputs('Kunde_gefunden_Flag')",
+              "KundenDaten": "@outputs('Erste_Treffer_oder_null')",
+              "AnzahlTreffer": "@outputs('Anzahl_Treffer_berechnen')",
+              "AlleTreffer": "@body('Array_filtern')"
+            },
+            "schema": {
+              "type": "object",
+              "properties": {
+                "KundeGefunden": {
+                  "type": "boolean"
+                },
+                "KundenDaten": {
+                  "type": "object"
+                },
+                "AnzahlTreffer": {
+                  "type": "integer"
+                },
+                "AlleTreffer": {
+                  "type": "array"
+                }
+              }
+            }
+          }
+        }
+      },
+      "outputs": {}
+    },
+    "templateName": null
+  },
+  "schemaVersion": "1.0.0.0"
+}
